@@ -1,0 +1,106 @@
+#!/bin/bash
+# LocalChat launcher for macOS.
+# Double-click LocalChat.app: it starts Ollama and the LocalChat server in the background
+# and opens the chat in your browser. No terminal needed. Use "Quit LocalChat" in the page to stop.
+# Keep LocalChat.app inside the project folder (you can drag it to the Dock as a shortcut).
+
+export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+APP_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
+
+# macOS "App Translocation": an app downloaded from the internet and opened with "Open Anyway"
+# is run from a hidden, read-only copy, so the project folder next to it can't be found.
+# Find the real location, and remove the download flag from the project so it doesn't happen again.
+case "$APP_DIR" in
+  */AppTranslocation/*)
+    ORIGINAL="$(security translocate-original-path "$APP_DIR" 2>/dev/null)"
+    if [ -n "$ORIGINAL" ] && [ -d "$ORIGINAL" ]; then
+      APP_DIR="$ORIGINAL"
+      xattr -dr com.apple.quarantine "$(dirname "$APP_DIR")" 2>/dev/null
+    fi
+    ;;
+esac
+PROJECT="$(dirname "$APP_DIR")"
+PORT=8000
+URL="http://localhost:$PORT"
+LOG="$HOME/Library/Logs/LocalChat.log"
+
+notify() { osascript -e "display notification \"$1\" with title \"LocalChat\"" >/dev/null 2>&1; }
+alert()  { osascript -e "display alert \"LocalChat\" message \"$1\" as critical" >/dev/null 2>&1; }
+ask()    { osascript -e "button returned of (display dialog \"$1\" buttons {\"Cancel\", \"$2\"} default button 2 with title \"LocalChat\")" 2>/dev/null; }
+
+mkdir -p "$(dirname "$LOG")"
+echo "=== LocalChat started $(date) ===" >>"$LOG"
+
+if [ ! -f "$PROJECT/app/main.py" ]; then
+  case "$APP_DIR" in
+    */AppTranslocation/*)
+      alert "macOS opened LocalChat from a temporary location. Open Terminal, type:  xattr -dr com.apple.quarantine  (with a space at the end), drag the p02-local-chatbot folder into the Terminal window, press Enter, then open LocalChat again." ;;
+    *)
+      alert "LocalChat.app has to stay inside the p02-local-chatbot folder. Move it back there (to start it from the Dock, drag it to the Dock instead of moving it)." ;;
+  esac
+  exit 1
+fi
+
+# 1. Already running? Just open the page.
+if curl -s -m 1 "$URL/api/health" >/dev/null; then
+  open "$URL"
+  exit 0
+fi
+
+# 2. Make sure Ollama (the program that runs the models) is running.
+if ! curl -s -m 1 http://127.0.0.1:11434/api/version >/dev/null; then
+  if [ -d "/Applications/Ollama.app" ] || [ -d "$HOME/Applications/Ollama.app" ]; then
+    open -g -a Ollama
+  elif command -v ollama >/dev/null 2>&1; then
+    nohup ollama serve >>"$LOG" 2>&1 &
+    disown
+  else
+    if [ "$(ask "LocalChat needs Ollama to run AI models on this Mac. Install it once (free), then open LocalChat again." "Download Ollama")" = "Download Ollama" ]; then
+      open "https://ollama.com/download"
+    fi
+    exit 0
+  fi
+fi
+
+# 3. First run only: create the Python environment and install the packages.
+cd "$PROJECT" || exit 1
+# macOS privacy protection blocks apps from writing in Downloads, Desktop and Documents.
+if ! { touch .write_test && rm -f .write_test; } 2>/dev/null; then
+  alert "macOS doesn't let LocalChat work inside this folder (Downloads, Desktop and Documents are protected). In Finder choose Go › Home, drag the p02-local-chatbot folder there, and open LocalChat again from its new place."
+  open -R "$PROJECT"
+  exit 1
+fi
+if [ ! -x .venv/bin/uvicorn ]; then
+  PY=""
+  for candidate in /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3; do
+    if [ -x "$candidate" ] && "$candidate" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' >/dev/null 2>&1; then
+      PY="$candidate"
+      break
+    fi
+  done
+  if [ -z "$PY" ]; then
+    if [ "$(ask "LocalChat needs Python 3.9 or newer. Install it once, then open LocalChat again." "Download Python")" = "Download Python" ]; then
+      open "https://www.python.org/downloads/macos/"
+    fi
+    exit 1
+  fi
+  notify "First start: setting things up. This takes about a minute."
+  if ! { "$PY" -m venv --clear .venv && .venv/bin/pip install -q --upgrade pip && .venv/bin/pip install -q -r requirements.txt; } >>"$LOG" 2>&1; then
+    rm -rf .venv
+    alert "Setup failed. Check your internet connection and try again. Details: ~/Library/Logs/LocalChat.log"
+    exit 1
+  fi
+fi
+
+# 4. Start the server in the background and open the browser when it's ready.
+nohup .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port "$PORT" >>"$LOG" 2>&1 &
+disown
+for _ in $(seq 1 60); do
+  if curl -s -m 1 "$URL/api/health" >/dev/null; then
+    open "$URL"
+    exit 0
+  fi
+  sleep 0.5
+done
+alert "LocalChat didn't start. Details: ~/Library/Logs/LocalChat.log"
+exit 1

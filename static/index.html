@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LocalChat · Open-source LLM on your computer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b1d22'/%3E%3Crect x='7' y='17' width='5' height='8' rx='1' fill='%23fff'/%3E%3Crect x='13.5' y='7' width='5' height='18' rx='1' fill='%235fd3c4'/%3E%3Crect x='20' y='12' width='5' height='13' rx='1' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <!-- ============ Sidebar ============ -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div>
+        <h1>LocalChat</h1>
+        <p>Open-source LLM, running locally</p>
+      </div>
+    </div>
+
+    <div id="status" class="status status--checking">
+      <span class="dot"></span><span id="statusText">Checking Ollama…</span>
+    </div>
+
+    <button id="newChat" class="btn btn--ghost">
+      <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      New chat
+    </button>
+
+    <section class="panel">
+      <h2>Model</h2>
+      <select id="model" disabled><option>Loading…</option></select>
+      <p id="modelMeta" class="meta"></p>
+      <div id="getModels" class="getmodels"></div>
+      <label class="slider">
+        <span>Temperature <b id="tempValue">0.7</b></span>
+        <input id="temperature" type="range" min="0" max="1.5" step="0.1" value="0.7">
+        <span class="slider__ends"><i>precise</i><i>creative</i></span>
+      </label>
+    </section>
+
+    <section class="panel">
+      <div class="panel__head">
+        <h2>Documents</h2>
+        <label class="switch" title="Use uploaded PDFs when answering">
+          <input id="useDocs" type="checkbox" checked>
+          <span class="switch__track"></span>
+          <span class="switch__label">Use</span>
+        </label>
+      </div>
+      <label id="dropzone" class="dropzone">
+        <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span id="dropText"><b>Upload a PDF</b> or drop it here</span>
+      </label>
+      <ul id="docList" class="doclist"></ul>
+      <div id="getEmbed" class="getmodels"></div>
+      <p id="embedWarning" class="warning" hidden></p>
+    </section>
+
+    <section class="panel panel--stats">
+      <h2>Last response</h2>
+      <div class="stats">
+        <div class="stat stat--big"><b id="sSpeed">–</b><span>tokens / second</span></div>
+        <div class="stat"><b id="sFirst">–</b><span>first token</span></div>
+        <div class="stat"><b id="sTotal">–</b><span>total time</span></div>
+        <div class="stat"><b id="sOut">–</b><span>tokens out</span></div>
+        <div class="stat"><b id="sPrompt">–</b><span>prompt tokens</span></div>
+      </div>
+      <p class="local-note">
+        <svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <span>Inference runs on <code id="ollamaUrl">localhost</code>. No data leaves this machine.</span>
+      </p>
+    </section>
+
+    <button id="quit" class="btn btn--quiet" title="Stop the LocalChat server">
+      <svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 3v8M6.3 6.3a8 8 0 1011.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      Quit LocalChat
+    </button>
+  </aside>
+
+  <!-- ============ Chat ============ -->
+  <main class="chat">
+    <header class="chat__header">
+      <div>
+        <span class="eyebrow">Chatting with</span>
+        <span id="headerModel" class="chip">—</span>
+      </div>
+      <span id="docBadge" class="chip chip--doc" hidden></span>
+    </header>
+
+    <div id="messages" class="messages">
+      <div id="welcome" class="welcome">
+        <h2>Ask anything. <span>No cloud involved.</span></h2>
+        <p>This chatbot runs an open-source large language model directly on this computer. Upload a PDF on the left to ask questions about it.</p>
+        <div class="suggestions">
+          <button class="suggestion" data-prompt="Explain how a large language model generates text, in simple terms.">
+            <b>Explain</b><span>how an LLM generates text, simply</span>
+          </button>
+          <button class="suggestion" data-prompt="Write a Python function that checks whether a string is a palindrome, with a short explanation.">
+            <b>Code</b><span>a Python palindrome checker</span>
+          </button>
+          <button class="suggestion" data-prompt="What are the advantages and disadvantages of running an LLM locally instead of using a cloud API?">
+            <b>Compare</b><span>local LLMs vs cloud APIs</span>
+          </button>
+          <button class="suggestion" data-prompt="Summarize the uploaded document in 5 bullet points.">
+            <b>Summarize</b><span>the uploaded PDF in 5 bullets</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <form id="composer" class="composer">
+      <textarea id="input" rows="1" placeholder="Message the local model…" autocomplete="off"></textarea>
+      <button id="send" class="send" type="submit" title="Send (Enter)">
+        <svg class="icon-send" viewBox="0 0 24 24" width="18" height="18"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg class="icon-stop" viewBox="0 0 24 24" width="16" height="16"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>
+      </button>
+    </form>
+    <p class="hint">Enter to send · Shift + Enter for a new line · answers can be wrong, check important facts</p>
+  </main>
+</div>
+<div id="stopped" class="stopped" hidden>
+  <div>
+    <div class="logo" aria-hidden="true"><span></span><span></span><span></span></div>
+    <h2>LocalChat has stopped.</h2>
+    <p>You can close this tab. Open the LocalChat app again to start it.</p>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
