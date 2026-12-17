@@ -9,6 +9,10 @@ Team: Mehmet Emir Yurt · Öykü Gökmen · Abdullah Ghassan Hussain Alamarah ·
 
 LocalChat is a web chatbot whose language model runs **entirely on the local machine**. It uses no cloud API, needs no API key, and works with Wi-Fi turned off. The model is served by [Ollama](https://ollama.com), and LocalChat adds a Python backend and a chat interface on top.
 
+![LocalChat answering a question from an uploaded PDF, with cited pages and live speed stats](docs/screenshots/pdf-answer.jpg)
+
+**Measured on an Apple M4 MacBook Pro** with Llama 3.2 3B: 40–45 tokens per second, about 0.1 s to the first word once the model is loaded, and correct, page-cited answers about an uploaded PDF. Full results are in the [project report](docs/SENG481_P02_Report.pdf).
+
 ## Features
 
 - **Chat with a local open-source LLM** (Llama 3.2, Qwen 2.5, Gemma, Mistral, or any model pulled with Ollama). Answers stream word by word, and the bot remembers earlier messages in the conversation.
@@ -19,6 +23,8 @@ LocalChat is a web chatbot whose language model runs **entirely on the local mac
 - **Stop button**, **new chat**, Markdown and code rendering, and clear error messages (for example when Ollama isn't running or a model isn't installed).
 
 ## How it works
+
+![Architecture: browser, FastAPI backend and Ollama all run on the same computer](docs/screenshots/architecture.png)
 
 ```
  Browser (static/)            FastAPI backend (app/)                  Ollama (localhost:11434)
@@ -123,7 +129,7 @@ p02-local-chatbot/
 3. Ask a general question, then a coding question, and point at the tokens/second stat.
 4. Ask a follow-up ("make it shorter") to show the conversation memory.
 5. Switch to a second model and ask the same question. Compare answer quality and speed.
-6. Upload a PDF (a course syllabus works well) and ask about details only it contains. Open the sources to show page numbers and similarity scores.
+6. Upload a PDF (the repo includes `docs/demo/SENG481_submission_instructions.pdf` for this) and ask about details only it contains. Open the sources to show page numbers and similarity scores.
 7. Ask something the PDF doesn't cover, and show the bot says so.
 8. Turn the temperature up and down to show its effect.
 
@@ -145,3 +151,19 @@ uvicorn app.main:app --port 8000           # in another
 - **The first answer is slow**: the model is being loaded into memory. Later answers are much faster.
 
 Uploaded documents are kept in memory and cleared when the server restarts.
+
+## Project documents
+
+- [Final project report (PDF)](docs/SENG481_P02_Report.pdf)
+- [Presentation slides (PowerPoint)](docs/SENG481_P02_Presentation.pptx)
+
+## Team
+
+| Member | Main responsibilities |
+|---|---|
+| Abdullah Ghassan Hussain Alamarah | Project lead, system architecture, FastAPI backend, Ollama integration, PDF question answering (RAG), launchers, GitHub repository, live demo |
+| Mehmet Emir Yurt | Chat interface: streaming display, Markdown rendering, sidebar, model and temperature controls, statistics panel |
+| Öykü Gökmen | Model research and selection, performance and RAG testing, mock Ollama test server, results analysis |
+| Zeynep Ersal | Documentation: README, setup guide, report editing and references |
+| Selin Yaycı | Presentation slides, screenshots, demo script, Windows launcher testing |
+

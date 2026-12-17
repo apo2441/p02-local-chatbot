@@ -96,6 +96,10 @@ function renderMarkdown(src) {
       html += `<blockquote>${buf.map((x) => inline(escapeHtml(x))).join("<br>")}</blockquote>`;
     } else if (!line.trim()) {
       i++;
+    } else if (i + 1 < lines.length && /^\s*(=+|-{2,})\s*$/.test(lines[i + 1])) {
+      // "Setext" heading: a line underlined with ===== or -----
+      html += `<h2>${inline(escapeHtml(line.trim()))}</h2>`;
+      i += 2;
     } else {
       const buf = [line];
       i++;
